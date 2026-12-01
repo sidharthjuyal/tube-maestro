@@ -40,6 +40,12 @@ ALLOWED_WRITES: tuple[tuple[str, str, str, bool], ...] = tuple(
         ("POST", "playlistItems"),
         ("DELETE", "playlistItems"),
     )
+) + (
+    ("POST", "youtube.googleapis.com", "/upload/youtube/v3/videos", True),
+    ("POST", "youtube.googleapis.com", "/upload/youtube/v3/thumbnails/set", True),
+    # Chunks go to the session address Google returns, on either API host.
+    ("PUT", "youtube.googleapis.com", "/upload/youtube/v3/videos", True),
+    ("PUT", "www.googleapis.com", "/upload/youtube/v3/videos", True),
 )
 
 
@@ -62,6 +68,9 @@ def check_request(
     if any(segment in (".", "..") for segment in unquote(parts.path).split("/")):
         raise refused
 
+    if method == "PUT" and parts.path.startswith("/upload/") and "upload_id=" not in parts.query:
+        raise refused
+
     for allowed_method, host, path, exact in ALLOWED + (ALLOWED_WRITES if writes else ()):
         if method == allowed_method and parts.hostname == host:
             if parts.path == path if exact else parts.path.startswith(path):
@@ -76,6 +85,9 @@ def quota_cost(method: str, url: str) -> tuple[str, int] | None:
         return None
     if parts.path == "/youtube/v3/search":
         return ("search_calls", 1)
+    if parts.path == "/upload/youtube/v3/videos":
+        # Starting a session is the upload call; sending its chunks is free.
+        return ("upload_calls", 1) if method == "POST" else None
     # Reads cost 1, writes 50. Analytics has its own Google quota; counting it is strict.
     return ("general_units", 1 if method == "GET" else 50)
 
@@ -84,7 +96,7 @@ class GuardedHttp(httplib2.Http):
     """httplib2 client that checks and charges every request and never follows redirects."""
 
     def __init__(self, ledger: QuotaLedger, writes: bool = False) -> None:
-        super().__init__(timeout=30)
+        super().__init__(timeout=120 if writes else 30)
         self.writes = writes
         self.follow_redirects = False
         self.ledger = ledger
@@ -98,7 +110,9 @@ class GuardedHttp(httplib2.Http):
 
     def _conn_request(self, conn, request_uri, method, body, headers):
         """httplib2 resends after some dropped connections; a write must go only once."""
-        if method == "GET" or not self.writes or not request_uri.startswith("/youtube/"):
+        if method == "GET" or not self.writes or not request_uri.startswith(
+            ("/youtube/", "/upload/youtube/")
+        ):
             return super()._conn_request(conn, request_uri, method, body, headers)
         conn.close()  # start fresh rather than on a possibly stale connection
         send, sent = conn.request, []

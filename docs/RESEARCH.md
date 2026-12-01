@@ -43,7 +43,10 @@ charged again.
   publishes **immediately**.
 - Uploads: since 2026-11-02, unverified API projects are **no longer locked to private**, and
   `privacyStatus` **defaults to public** if unset. Always set `private` explicitly and read it back.
-- `notifySubscribers` defaults to true.
+- `notifySubscribers` defaults to true. Docs don't say how it interacts with scheduled publishing.
+- `hasPaidProductPlacement` is not listed as settable on `videos.insert`, so the tool does not send it.
+- Resumable upload: chunks in multiples of 256 KB; `308` means incomplete; an expired session
+  returns `404`.
 - Since 2026-11-16, `hasPaidProductPlacement` no longer defaults to false.
 - Thumbnails for Shorts only after processing succeeds. **Unverified:** the page does not mention
   channel verification; expect 403 if the channel lacks custom thumbnails.

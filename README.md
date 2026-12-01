@@ -8,8 +8,9 @@ through a local stdio MCP server or a CLI. It is hands only: no strategy, memory
 
 ## Status
 
-**P2 done:** read tools, two-step writes with audit log, undo and soft delete, playlists, channel
-settings and scheduled pre-approvals. Upload and thumbnails (P3) are not built yet.
+**P3 done:** read tools, two-step writes with audit log, undo and soft delete, playlists, channel
+settings, scheduled pre-approvals, private upload, scheduled publishing and thumbnails. The threat
+model and final setup notes (P4) are still to come.
 
 ## Start
 

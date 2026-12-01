@@ -18,6 +18,8 @@ PLAN_TOOLS = {
     "plan_playlist",
     "plan_channel_update",
     "plan_undo",
+    "plan_upload",
+    "plan_thumbnail",
 }
 READ_TOOLS = {
     "channel_overview",
@@ -46,7 +48,7 @@ def test_tools_are_read_or_plan_only():
     # No tool can apply or approve a change.
     assert not any(w in t.name for t in tools for w in ("execute", "approve", "run", "delete"))
     # A guard against context bloat.
-    assert len(json.dumps([t.model_dump(exclude_none=True) for t in tools])) < 11000
+    assert len(json.dumps([t.model_dump(exclude_none=True) for t in tools])) < 14000
 
 
 def test_planning_over_mcp_never_uses_the_write_token(monkeypatch):

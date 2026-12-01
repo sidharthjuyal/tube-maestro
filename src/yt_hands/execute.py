@@ -18,13 +18,15 @@ def preflight(plan: dict, session: Session) -> None:
         session.profile.channel_id,
     ):
         raise PlanError("The plan belongs to a different profile or channel")
-    needed = plans.cost(plan)["total_units"]
-    remaining = session.ledger.status()["general_units"]
-    if needed > remaining["limit"] - remaining["used"]:
-        # Better to refuse now than to stop halfway through a batch.
-        raise QuotaError(
-            f"The plan needs {needed} units; {remaining['limit'] - remaining['used']} remain today"
-        )
+    cost, status = plans.cost(plan), session.ledger.status()
+    for bucket, needed in (
+        ("general_units", cost["total_units"]),
+        ("upload_calls", cost["upload_calls"]),
+    ):
+        left = status[bucket]["limit"] - status[bucket]["used"]
+        if needed > left:
+            # Better to refuse now than to stop halfway through a batch.
+            raise QuotaError(f"The plan needs {needed} {bucket}; {max(left, 0)} remain today")
     channels = send(session.youtube.channels().list(part="id,snippet", mine=True))
     require_channel(session.profile, channels.get("items", []))
     for item in plan["items"]:
@@ -63,7 +65,7 @@ def run(plan: dict, session: Session, source: str, approval: str) -> dict:
         # Logged before sending: if the log cannot be written, nothing is sent.
         audit.record("attempt", plan_id, **entry)
         try:
-            response = send(kind.build(session, item["target"], before, changes)) or {}
+            response = kind.send(kind.build(session, item["target"], before, changes)) or {}
         except YtHandsError as exc:
             # A refusal is certain; a lost connection may hide a write that happened.
             unknown = isinstance(exc, ApiError) and "Could not reach" in str(exc)
@@ -83,8 +85,11 @@ def run(plan: dict, session: Session, source: str, approval: str) -> dict:
             and _differs(observed[name], changes[name])
         ]
         result = {"item": number, "target": item["target"], "result_id": response.get("id")}
+        warnings = [kind.warn(response, changes)]
         if ignored:
-            result["warning"] = f"YouTube returned different values for: {', '.join(ignored)}"
+            warnings.append(f"YouTube returned different values for: {', '.join(ignored)}")
+        if any(warnings):
+            result["warning"] = " ".join(filter(None, warnings))
         audit.record("success", plan_id, after=after, result=result, **entry)
         done.append(result)
     return {"plan_id": plan_id, "succeeded": done}

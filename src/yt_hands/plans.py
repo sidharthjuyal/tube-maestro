@@ -17,7 +17,7 @@ from .config import Limits, home_dir
 from .errors import InputError, PlanError
 from .reads import check_video_ids
 from .session import Session
-from .writes import KINDS, WRITE_COST, common, playlists
+from .writes import KINDS, common, media, playlists
 
 PLAN_ID = re.compile(r"[0-9a-f]{12}")
 LIFETIME = timedelta(hours=24)
@@ -64,6 +64,8 @@ def validate(plan: dict, limits: Limits) -> None:
             if not isinstance(before, dict) or not (target is None or isinstance(target, str)):
                 raise ValueError
             # What is shown for a playlist change must be what gets sent.
+            if item["kind"] in ("upload", "thumbnail") and before["file"] != item["changes"]["file"]:
+                raise ValueError
             if item["kind"] == "playlist_add" and (before["playlist_id"], before["video_id"]) != (
                 target,
                 item["changes"]["video_id"],
@@ -110,9 +112,15 @@ def listing(state: str = "pending") -> list[dict]:
 
 
 def cost(plan: dict) -> dict:
-    writes = len(plan["items"]) * WRITE_COST
-    checks = 1 + sum(KINDS[item["kind"]].read_cost for item in plan["items"])
-    return {"write_units": writes, "check_units": checks, "total_units": writes + checks}
+    kinds = [KINDS[item["kind"]] for item in plan["items"]]
+    writes = sum(kind.write_units for kind in kinds)
+    checks = 1 + sum(kind.read_cost for kind in kinds)
+    return {
+        "write_units": writes,
+        "check_units": checks,
+        "total_units": writes + checks,
+        "upload_calls": sum(kind.upload_calls for kind in kinds),
+    }
 
 
 def _create(session: Session, action: str, items: list[dict], note: str | None = None) -> dict:
@@ -249,6 +257,24 @@ def channel_update(session: Session, **changes) -> dict:
     return _create(session, "channel_update", [item])
 
 
+def upload(session: Session, file: str, title: str, made_for_kids: bool, **options) -> dict:
+    """A new video. It is always uploaded as private."""
+    changes = {"file": file, "title": title, "made_for_kids": made_for_kids}
+    changes.update({name: value for name, value in options.items() if value is not None})
+    changes = KINDS["upload"].validate(changes)
+    before = {"file": changes["file"], **media.fingerprint(changes["file"], "video")}
+    item = {"kind": "upload", "target": None, "before": before, "changes": changes}
+    return _create(session, "upload", [item])
+
+
+def thumbnail(session: Session, video_id: str, file: str) -> dict:
+    changes = KINDS["thumbnail"].validate({"file": file})
+    check_video_ids([video_id])
+    before = media.current_thumbnail(session, video_id, changes["file"])
+    item = {"kind": "thumbnail", "target": video_id, "before": before, "changes": changes}
+    return _create(session, "thumbnail", [item])
+
+
 def visible(value: object) -> str:
     """Render a value for review, spelling out characters that could hide text."""
     text = json.dumps(value, ensure_ascii=False)
@@ -263,7 +289,8 @@ def render(plan: dict) -> str:
         f"Plan {plan['plan_id']}  {plan['action']}  profile {plan['profile']} "
         f"({plan['channel_id']})",
         f"Quota: {units['total_units']} units "
-        f"({units['write_units']} writes, {units['check_units']} checks)",
+        f"({units['write_units']} writes, {units['check_units']} checks)"
+        + (f" plus {units['upload_calls']} upload" if units["upload_calls"] else ""),
     ]
     if plan.get("note"):
         lines.append(f"Note: {plan['note']}")
@@ -280,6 +307,15 @@ def render(plan: dict) -> str:
             lines.append(
                 f"   remove video {visible(before['video_id'])} from playlist "
                 f"{visible(before['playlist_id'])} (position {visible(before.get('position'))})"
+            )
+        elif item["kind"] in ("upload", "thumbnail"):
+            for name, value in changes.items():
+                lines.append(f"   {name}: {visible(value)}")
+            if item["kind"] == "upload":
+                lines.append('   privacy: "private"')
+            lines.append(
+                f"   file size {before.get('size')} bytes, "
+                f"sha256 {str(before.get('sha256'))[:16]}"
             )
         else:
             for name, value in changes.items():

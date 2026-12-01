@@ -36,7 +36,15 @@ def _restore(session: Session, entry: dict) -> tuple[dict | None, list[str]]:
                 "changes": changes}
         return item, ["The video is added back at the default position."]
 
-    if kind == "playlist_create":
+    if kind == "thumbnail":
+        return None, ["A thumbnail cannot be restored here; set it in YouTube Studio."]
+
+    if kind == "upload":
+        # Nothing is deleted: an upload is kept private and any schedule is cancelled.
+        target, kind = result.get("result_id"), "video"
+        restore = {"privacy": "private", "publish_at": None}
+        notes = ["An uploaded video cannot be removed here; it is kept private."]
+    elif kind == "playlist_create":
         # Nothing is ever deleted, so a created playlist is hidden instead.
         target = result.get("result_id")
         restore = {"privacy": "private"}

@@ -113,6 +113,30 @@ def register(server, connect) -> None:
             s, description=description, keywords=keywords, language=language))
 
     @server.tool(annotations=PLAN, structured_output=False)
+    def plan_upload(
+        file: str,
+        title: str,
+        made_for_kids: bool,
+        description: str | None = None,
+        tags: list[str] | None = None,
+        category_id: str | None = None,
+        language: str | None = None,
+        publish_at: str | None = None,
+        notify_subscribers: bool = False,
+        profile: str | None = None,
+    ) -> str:
+        """Plan a private upload of a local video (absolute path). Ask the user about kids."""
+        return run(profile, lambda s: plans.upload(
+            s, file, title, made_for_kids, description=description, tags=tags,
+            category_id=category_id, language=language, publish_at=publish_at,
+            notify_subscribers=notify_subscribers))
+
+    @server.tool(annotations=PLAN, structured_output=False)
+    def plan_thumbnail(video_id: str, file: str, profile: str | None = None) -> str:
+        """Plan a thumbnail from a local JPEG or PNG (absolute path)."""
+        return run(profile, lambda s: plans.thumbnail(s, video_id, file))
+
+    @server.tool(annotations=PLAN, structured_output=False)
     def plan_undo(plan_id: str, profile: str | None = None) -> str:
         """Plan the reverse of an executed plan."""
         return run(profile, lambda s: undo.plan_undo(s, plan_id))

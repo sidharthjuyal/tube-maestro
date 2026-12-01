@@ -82,6 +82,7 @@ def test_writes_need_a_write_connection(method, resource):
         ("DELETE", "playlistItems/x"),
         ("POST", "videos/rate"),
         ("POST", "videos"),
+        ("DELETE", "thumbnails"),
         ("PUT", "playlistItems"),
         ("PUT", "comments"),
     ],

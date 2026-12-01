@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from . import channel, common, playlists, videos
+from ..google_api import execute
+from . import channel, common, media, playlists, videos
 
-WRITE_COST = 50  # every supported write costs 50 units
+WRITE_COST = 50  # every write except an upload costs 50 units
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,11 @@ class Kind:
     from_response: Callable[[dict], dict]
     check: Callable = lambda before, changes: []
     read_cost: int = 1
+    write_units: int = WRITE_COST
+    upload_calls: int = 0
+    send: Callable = execute
+    # warn(response, changes) -> a problem the person must hear about, or None
+    warn: Callable = lambda response, changes: None
 
 
 def _item_state(session, target, before):
@@ -31,6 +37,25 @@ def _item_state(session, target, before):
 
 
 KINDS: dict[str, Kind] = {
+    "upload": Kind(
+        media.validate_upload,
+        lambda s, target, before: _upload_state(s, target, before),
+        media.build_upload,
+        videos.from_resource,
+        media.check_upload,
+        read_cost=0,
+        write_units=0,
+        upload_calls=1,
+        send=media.send_upload,
+        warn=media.upload_warning,
+    ),
+    "thumbnail": Kind(
+        media.validate_thumbnail,
+        lambda s, target, before: media.current_thumbnail(s, target, before["file"]),
+        media.build_thumbnail,
+        lambda response: {},
+        media.check_thumbnail,
+    ),
     "video": Kind(
         videos.validate,
         lambda s, target, before: videos.snapshot(s, target),
@@ -90,4 +115,8 @@ def _add_state(session, target, before):
     }
 
 
-__all__ = ["KINDS", "WRITE_COST", "Kind", "channel", "common", "playlists", "videos"]
+def _upload_state(session, target, before):
+    return media.fingerprint(before["file"], "video") | {"file": before["file"]}
+
+
+__all__ = ["KINDS", "WRITE_COST", "Kind", "channel", "common", "media", "playlists", "videos"]

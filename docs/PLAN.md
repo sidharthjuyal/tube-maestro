@@ -53,7 +53,7 @@ src/yt_hands/
   writes/videos.py               metadata, privacy, soft delete, undo
   writes/playlists.py
   writes/channel.py
-  writes/upload.py               upload, thumbnail, schedule
+  writes/media.py                upload and thumbnail
   cli.py                         argparse front-end
   mcp_server.py                  stdio front-end
 tests/                           mocked API only

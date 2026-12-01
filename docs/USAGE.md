@@ -38,7 +38,7 @@ Claude Code asks you to approve the `yt-hands` server. Check it with `/mcp`, the
 | `search_youtube` | 1 search |
 | `quota_used` | free |
 | `list_playlists` | 1 unit |
-| `plan_*` (6 tools) | a few units; nothing is applied |
+| `plan_*` (8 tools) | a few units or free; nothing is applied |
 
 ## Good to know
 
@@ -107,6 +107,26 @@ python -m yt_hands scheduled cancel PLAN_ID
 - The computer must be awake and you must be signed in. A run later than the window is dropped.
 - A failed or refused run is not retried. See `audit`.
 - Remove the task with `runner remove`.
+
+### Upload, schedule and thumbnail
+
+```powershell
+python -m yt_hands plan upload "C:\Videos\song.mp4" --title "Song" --made-for-kids no --category 10
+python -m yt_hands execute PLAN_ID
+python -m yt_hands plan thumbnail VIDEO_ID "C:\Videos\song.png"
+python -m yt_hands execute PLAN_ID
+```
+
+- Every upload is **private**. To go public, use `plan privacy public`, or schedule it.
+- Schedule at upload with `--publish-at 2026-12-10T18:00` (at least 15 minutes ahead), or later with
+  `plan publish-at`. YouTube publishes it; your computer can be off.
+- Subscribers are not notified unless you add `--notify-subscribers`.
+- `--made-for-kids` is required. Declare paid promotion in YouTube Studio.
+- Videos: mp4, m4v, mov, mkv, webm or avi. Thumbnails: JPEG or PNG, up to 50 MB.
+- The file must not change between planning and executing.
+- Dropped chunks are resumed. Starting an upload is never retried: if the result is `unknown`,
+  check YouTube Studio before planning again, or you may create a duplicate.
+- Undo keeps an upload private and cancels its schedule. A thumbnail change cannot be undone.
 
 ### If something goes wrong
 

@@ -208,6 +208,27 @@ def add_commands(commands) -> None:
     text_options(command, title=False)
     command.add_argument("--keywords", help="comma separated")
 
+    command = add(kinds, "upload", _planned(lambda s, a: plans.upload(
+        s, a.file, a.title, a.made_for_kids == "yes", description=_description(a),
+        tags=_list(a.tags), category_id=a.category, language=a.language,
+        publish_at=a.publish_at, notify_subscribers=a.notify_subscribers,
+        synthetic_media=a.synthetic_media)), "upload a video as private")
+    command.add_argument("file")
+    command.add_argument("--title", required=True)
+    command.add_argument("--made-for-kids", required=True, choices=("yes", "no"))
+    text_options(command, title=False)
+    command.add_argument("--tags", help="comma separated")
+    command.add_argument("--category", help="category number (default 22; Music is 10)")
+    command.add_argument("--publish-at", help="2026-12-05T18:00 (local) or with +05:30")
+    command.add_argument("--notify-subscribers", action="store_true")
+    command.add_argument("--synthetic-media", action="store_true",
+                         help="declare realistic altered or AI-made content")
+
+    command = add(kinds, "thumbnail", _planned(
+        lambda s, a: plans.thumbnail(s, a.video_id, a.file)), "set a video's thumbnail")
+    command.add_argument("video_id")
+    command.add_argument("file", help="JPEG or PNG, up to 50 MB")
+
     command = add(commands, "undo", _planned(lambda s, a: undo.plan_undo(s, a.plan_id)),
                   "plan the reverse of an executed plan")
     command.add_argument("plan_id")

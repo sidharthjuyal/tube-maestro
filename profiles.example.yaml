@@ -1,0 +1,15 @@
+# Example only. Your real file is ~/.yt-hands/profiles.yaml (created by `yt-hands init`).
+# Set YT_HANDS_HOME to use a different folder.
+default_profile: main
+
+profiles:
+  main:
+    channel_id: UCxxxxxxxxxxxxxxxxxxxxxx   # "UC" + 22 characters
+    token_name: main                       # OS keyring entry; unique per profile
+
+limits:
+  batch_cap: 10
+  daily_quota:                             # resets at midnight Pacific
+    general_units: 2000
+    search_calls: 20
+    upload_calls: 5

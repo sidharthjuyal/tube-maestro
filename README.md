@@ -8,7 +8,16 @@ through a local stdio MCP server or a CLI. It is hands only: no strategy, memory
 
 ## Status
 
-Planning. No code is written until the plan is approved.
+**P0 done:** scaffold, read-only login, channel check, secret-scan hook. There are no read tools,
+write tools or MCP server yet.
+
+## Start
+
+Follow the [Google Cloud and OAuth setup](docs/SETUP_GOOGLE.md).
+
+Run the tests with `python -m uv run python -m pytest`.
+
+## Documents
 
 - [Project brief](docs/BRIEF.md)
 - [API research](docs/RESEARCH.md)

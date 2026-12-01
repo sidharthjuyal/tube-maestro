@@ -8,8 +8,8 @@ through a local stdio MCP server or a CLI. It is hands only: no strategy, memory
 
 ## Status
 
-**P1 done:** read tools in the command line and MCP server, daily quota budget, labelling of
-YouTube text. There are no write tools yet.
+**P2 done:** read tools, two-step writes with audit log, undo and soft delete, playlists, channel
+settings and scheduled pre-approvals. Upload and thumbnails (P3) are not built yet.
 
 ## Start
 

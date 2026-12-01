@@ -1,4 +1,4 @@
-"""A read-only connection for one profile, shared by the CLI and the MCP server."""
+"""A connection for one profile. Read-only unless connect_write is used."""
 
 from __future__ import annotations
 
@@ -29,6 +29,16 @@ def connect(profile_name: str | None = None) -> Session:
         build_service("youtube", "v3", credentials, ledger),
         build_service("youtubeAnalytics", "v2", credentials, ledger),
     )
+
+
+def connect_write(profile_name: str | None = None) -> Session:
+    """Used only to execute a confirmed or pre-approved plan, from the command line."""
+    cfg = config.load_config()
+    profile = cfg.profile(profile_name)
+    ledger = QuotaLedger(cfg.limits)
+    credentials = auth.load_write_credentials(profile)
+    youtube = build_service("youtube", "v3", credentials, ledger, writes=True)
+    return Session(profile, ledger, youtube, analytics=None)
 
 
 def quota_status() -> dict:

@@ -1,6 +1,6 @@
 """OAuth login, OS keyring storage and channel verification.
 
-Only the read-only token exists in this phase. Nothing secret is written to disk.
+Read and write tokens are separate keyring entries. Nothing secret is written to disk.
 """
 
 from __future__ import annotations
@@ -23,6 +23,9 @@ READ_SCOPES = (
     "https://www.googleapis.com/auth/youtube.readonly",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
 )
+# One scope covers every supported write. Google offers none that edits without also
+# permitting deletion, so "no delete" is enforced by the network layer.
+WRITE_SCOPES = ("https://www.googleapis.com/auth/youtube",)
 # Windows Credential Manager rejects large entries, so stay well below its limit.
 MAX_ENTRY_CHARS = 1200
 SECURE_BACKENDS = (
@@ -71,8 +74,8 @@ def _load(entry: str) -> dict | None:
         raise AuthError(f"Keyring entry {entry!r} is corrupt. Remove it and set it up again.") from None
 
 
-def _read_entry(profile: Profile) -> str:
-    return f"token:{profile.token_name}:read"
+def _entry(profile: Profile, access: str) -> str:
+    return f"token:{profile.token_name}:{access}"
 
 
 def import_client(path: Path) -> None:
@@ -109,8 +112,8 @@ def has_client() -> bool:
     return _load(CLIENT_ENTRY) is not None
 
 
-def has_read_token(profile: Profile) -> bool:
-    return _load(_read_entry(profile)) is not None
+def has_token(profile: Profile, access: str = "read") -> bool:
+    return _load(_entry(profile, access)) is not None
 
 
 def fetch_authorized_channels(credentials) -> list[dict]:
@@ -137,12 +140,11 @@ def require_channel(profile: Profile, channels: list[dict]) -> str:
     )
 
 
-def login_read(profile: Profile) -> str:
-    """Run the browser login for the read-only token. Returns the channel title."""
+def _login(profile: Profile, access: str, scopes: tuple[str, ...]) -> str:
     client = _client()
     flow = InstalledAppFlow.from_client_config(
         {"installed": {**client, "auth_uri": AUTH_URI, "token_uri": TOKEN_URI}},
-        scopes=list(READ_SCOPES),
+        scopes=list(scopes),
     )
     try:
         credentials = flow.run_local_server(
@@ -155,28 +157,38 @@ def login_read(profile: Profile) -> str:
     except Warning:
         raise AuthError(
             "Google granted different permissions than requested. "
-            "Log in again and allow both read-only permissions."
+            "Log in again and allow exactly the permissions shown."
         ) from None
     except Exception as exc:
         raise AuthError(f"Login failed: {type(exc).__name__}") from None
 
-    if set(credentials.granted_scopes or ()) != set(READ_SCOPES):
-        raise AuthError("The granted permissions are not exactly the read-only set. Nothing stored.")
+    if set(credentials.granted_scopes or ()) != set(scopes):
+        raise AuthError(f"The granted permissions are not exactly the {access} set. Nothing stored.")
     if not credentials.refresh_token:
         raise AuthError("Google returned no refresh token. Nothing stored.")
 
     title = require_channel(profile, fetch_authorized_channels(credentials))
     _save(
-        _read_entry(profile),
+        _entry(profile, access),
         {"refresh_token": credentials.refresh_token, "channel_id": profile.channel_id},
     )
     return title
 
 
-def load_read_credentials(profile: Profile) -> Credentials:
-    token = _load(_read_entry(profile))
+def login_read(profile: Profile) -> str:
+    """Browser login for the read-only token. Returns the channel title."""
+    return _login(profile, "read", READ_SCOPES)
+
+
+def enable_write(profile: Profile) -> str:
+    """Browser login for the separate write token. Returns the channel title."""
+    return _login(profile, "write", WRITE_SCOPES)
+
+
+def _credentials(profile: Profile, access: str, scopes: tuple[str, ...], missing: str):
+    token = _load(_entry(profile, access))
     if token is None:
-        raise AuthError(f"Not logged in. Run: yt-hands login --profile {profile.name}")
+        raise AuthError(missing)
     if token.get("channel_id") != profile.channel_id:
         raise AuthError("The stored token belongs to a different channel ID. Log in again.")
     client = _client()
@@ -186,7 +198,21 @@ def load_read_credentials(profile: Profile) -> Credentials:
         token_uri=TOKEN_URI,
         client_id=client["client_id"],
         client_secret=client["client_secret"],
-        scopes=list(READ_SCOPES),
+        scopes=list(scopes),
+    )
+
+
+def load_read_credentials(profile: Profile) -> Credentials:
+    return _credentials(
+        profile, "read", READ_SCOPES,
+        f"Not logged in. Run: yt-hands login --profile {profile.name}",
+    )
+
+
+def load_write_credentials(profile: Profile) -> Credentials:
+    return _credentials(
+        profile, "write", WRITE_SCOPES,
+        f"Write access is not enabled. Run: yt-hands enable-write --profile {profile.name}",
     )
 
 
@@ -195,9 +221,9 @@ def verify_channel(profile: Profile) -> str:
     return require_channel(profile, fetch_authorized_channels(load_read_credentials(profile)))
 
 
-def logout(profile: Profile) -> bool:
-    """Remove the local token. Does not revoke access at Google."""
-    if not has_read_token(profile):
+def logout(profile: Profile, access: str = "read") -> bool:
+    """Remove a local token. Does not revoke access at Google."""
+    if not has_token(profile, access):
         return False
-    keyring.delete_password(SERVICE, _read_entry(profile))
+    keyring.delete_password(SERVICE, _entry(profile, access))
     return True

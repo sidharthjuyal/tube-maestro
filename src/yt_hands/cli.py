@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import analytics, auth, config, reads
+from . import analytics, auth, cli_writes, config, reads
 from .errors import YtHandsError
 from .session import connect, quota_status
 
@@ -40,7 +40,9 @@ def _status(args) -> None:
     print(f"profile:      {profile.name} -> {profile.channel_id}")
     print(f"keyring:      {auth.require_secure_keyring()}")
     print(f"oauth client: {'stored' if auth.has_client() else 'missing'}")
-    print(f"read token:   {'stored' if auth.has_read_token(profile) else 'missing'}")
+    print(f"read token:   {'stored' if auth.has_token(profile) else 'missing'}")
+    write = "stored (changes possible)" if auth.has_token(profile, "write") else "not enabled"
+    print(f"write token:  {write}")
     print(
         f"limits:       batch {limits.batch_cap}; per day {limits.general_units} units, "
         f"{limits.search_calls} searches, {limits.upload_calls} uploads"
@@ -87,6 +89,10 @@ def _search(args) -> None:
     )
 
 
+def _playlists(args) -> None:
+    _print_json(reads.list_playlists(connect(args.profile), args.limit, args.page_token))
+
+
 def _quota(args) -> None:
     _print_json(quota_status())
 
@@ -103,6 +109,10 @@ def _add_read_commands(commands) -> None:
     videos = add("videos", _videos, "list your videos with privacy status")
     videos.add_argument("--limit", type=int, default=20)
     videos.add_argument("--page-token")
+
+    own = add("playlists", _playlists, "list your playlists")
+    own.add_argument("--limit", type=int, default=25)
+    own.add_argument("--page-token")
 
     video = add("video", _video, "stats for specific videos")
     video.add_argument("video_ids", nargs="+", metavar="VIDEO_ID")
@@ -154,6 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
                 "--verify", action="store_true", help="check the channel live (1 quota unit)"
             )
     _add_read_commands(commands)
+    cli_writes.add_commands(commands)
     return parser
 
 

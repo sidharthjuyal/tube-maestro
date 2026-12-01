@@ -1,4 +1,6 @@
+import http.client
 import json
+from pathlib import Path
 
 import httplib2
 import pytest
@@ -49,6 +51,86 @@ def test_allowed(method, url):
 def test_blocked(method, url):
     with pytest.raises(BlockedRequestError):
         check_request(method, url)
+
+
+WRITES = [
+    ("PUT", "videos"),
+    ("PUT", "channels"),
+    ("POST", "playlists"),
+    ("PUT", "playlists"),
+    ("POST", "playlistItems"),
+    ("DELETE", "playlistItems"),
+]
+
+
+@pytest.mark.parametrize("method,resource", WRITES)
+def test_writes_need_a_write_connection(method, resource):
+    url = f"https://youtube.googleapis.com/youtube/v3/{resource}?id=x"
+    check_request(method, url, writes=True)
+    with pytest.raises(BlockedRequestError):
+        check_request(method, url)
+
+
+@pytest.mark.parametrize(
+    "method,resource",
+    [
+        ("DELETE", "videos"),
+        ("DELETE", "playlists"),
+        ("DELETE", "channels"),
+        ("DELETE", "comments"),
+        ("DELETE", "captions"),
+        ("DELETE", "playlistItems/x"),
+        ("POST", "videos/rate"),
+        ("POST", "videos"),
+        ("PUT", "playlistItems"),
+        ("PUT", "comments"),
+    ],
+)
+def test_other_writes_are_blocked_even_with_write_access(method, resource):
+    with pytest.raises(BlockedRequestError):
+        check_request(
+            method, f"https://youtube.googleapis.com/youtube/v3/{resource}", writes=True
+        )
+
+
+def test_only_one_delete_exists_in_the_source():
+    source = Path(__file__).parent.parent / "src" / "yt_hands"
+    calls = [
+        (path.name, line.strip())
+        for path in source.rglob("*.py")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if ".delete(" in line
+    ]
+    assert calls == [
+        ("playlists.py", "return session.youtube.playlistItems().delete(id=item_id)")
+    ]
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_a_write_is_never_resent_after_a_dropped_connection(method):
+    sent = []
+
+    class Dropping:
+        sock = object()
+
+        def connect(self):
+            self.sock = object()
+
+        def close(self):
+            self.sock = None
+
+        def request(self, *args):
+            sent.append(args)
+
+        def getresponse(self):
+            raise http.client.BadStatusLine("")
+
+    http_client = GuardedHttp(QuotaLedger(Limits()), writes=True)
+    with pytest.raises((OSError, http.client.HTTPException)):
+        http_client._conn_request(
+            Dropping(), "/youtube/v3/playlistItems?id=x", method, None, {}
+        )
+    assert len(sent) == 1
 
 
 def test_method_override_header_is_blocked():
@@ -106,7 +188,7 @@ def test_token_refresh_and_api_call_both_pass_the_guard(monkeypatch):
 
 @pytest.mark.parametrize("method", ["delete", "update"])
 def test_library_write_calls_are_blocked(method):
-    """No write can leave the machine in this phase."""
+    """A read connection cannot write."""
     youtube = build_service("youtube", "v3", Credentials(token="t"), QuotaLedger(Limits()))
     if method == "delete":
         request = youtube.videos().delete(id="x")

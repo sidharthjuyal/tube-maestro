@@ -27,3 +27,7 @@ class ApiError(YtHandsError):
 
 class InputError(YtHandsError):
     """An argument is invalid."""
+
+
+class PlanError(YtHandsError):
+    """A write plan cannot be run, or running it failed."""

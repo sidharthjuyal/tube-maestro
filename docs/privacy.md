@@ -21,13 +21,14 @@ With your permission through Google sign-in:
 - your YouTube Analytics reports (no revenue data);
 - public information about other channels and videos that you search for.
 
-The current version has read-only access. A later version may change your channel's videos,
-playlists and settings, only after you grant that access separately and confirm the change.
+Access is read-only unless you separately grant write access. With it, the tool can change your
+channel's videos, playlists and settings, and only applies a change that you confirmed or
+pre-approved. It never deletes videos or playlists.
 
 ## Where data is kept
 
 - Sign-in tokens are kept in your operating system's credential store.
-- Settings, and later a record of changes and pending changes, are kept in files on your computer.
+- Settings, a record of changes and pending changes are kept in files on your computer.
 - The developer runs no server and receives none of your data.
 - There is no tracking, advertising or telemetry.
 

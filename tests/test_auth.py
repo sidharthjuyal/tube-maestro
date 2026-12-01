@@ -85,9 +85,9 @@ def test_login_requests_read_only_and_stores_the_minimum(
         ({"channels": (CHANNEL, OTHER_CHANNEL)}, "Channel mismatch"),
         (
             {"scopes": (*auth.READ_SCOPES, "https://www.googleapis.com/auth/youtube")},
-            "read-only",
+            "exactly the read set",
         ),
-        ({"scopes": auth.READ_SCOPES[:1]}, "read-only"),
+        ({"scopes": auth.READ_SCOPES[:1]}, "exactly the read set"),
         ({"refresh": None}, "no refresh token"),
     ],
 )
@@ -124,6 +124,31 @@ def test_logout(store, client_file, profile, monkeypatch):
     assert auth.logout(profile) is True
     assert token_entries(store) == []
     assert auth.logout(profile) is False
+
+
+def test_write_token_is_separate(store, client_file, profile, monkeypatch):
+    auth.import_client(client_file)
+    fake_login(monkeypatch)
+    auth.login_read(profile)
+    with pytest.raises(AuthError, match="not enabled"):
+        auth.load_write_credentials(profile)
+
+    seen = fake_login(monkeypatch, scopes=auth.WRITE_SCOPES, refresh="w-token")
+    auth.enable_write(profile)
+    assert seen["scopes"] == list(auth.WRITE_SCOPES)
+    assert auth.load_write_credentials(profile).refresh_token == "w-token"
+    assert auth.load_read_credentials(profile).refresh_token == "r-token"
+
+    assert auth.logout(profile, "write")
+    assert auth.has_token(profile) and not auth.has_token(profile, "write")
+
+
+def test_enable_write_refuses_a_different_channel(store, client_file, profile, monkeypatch):
+    auth.import_client(client_file)
+    fake_login(monkeypatch, scopes=auth.WRITE_SCOPES, channels=(OTHER_CHANNEL,))
+    with pytest.raises(AuthError, match="Channel mismatch"):
+        auth.enable_write(profile)
+    assert token_entries(store) == []
 
 
 def test_oversized_entry_is_refused(store):

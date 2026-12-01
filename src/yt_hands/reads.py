@@ -139,6 +139,32 @@ def video_stats(session: Session, video_ids: list[str], details: bool = False) -
     return untrusted.envelope(videos=videos, not_found=[i for i in ids if i not in found])
 
 
+def list_playlists(session: Session, limit: int = 25, page_token: str | None = None) -> dict:
+    """The channel's playlists (1 quota unit)."""
+    _check_range(limit, 1, MAX_IDS, "limit")
+    if page_token is not None and not PAGE_TOKEN.fullmatch(page_token):
+        raise InputError("Invalid page token")
+    request = {"part": "snippet,status,contentDetails", "mine": True, "maxResults": limit}
+    if page_token:
+        request["pageToken"] = page_token
+    response = execute(session.youtube.playlists().list(**request))
+    playlists = []
+    for item in response.get("items", []):
+        if item["snippet"].get("channelId") != session.profile.channel_id:
+            raise ApiError("YouTube returned another channel's playlist")
+        playlists.append(
+            {
+                "id": item["id"],
+                "privacy": item.get("status", {}).get("privacyStatus"),
+                "videos": item.get("contentDetails", {}).get("itemCount"),
+                untrusted.KEY: untrusted.fields({"title": 150}, item["snippet"]),
+            }
+        )
+    return untrusted.envelope(
+        playlists=playlists, next_page_token=response.get("nextPageToken")
+    )
+
+
 def search(
     session: Session,
     query: str,

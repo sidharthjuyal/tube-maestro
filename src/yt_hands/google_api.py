@@ -20,7 +20,7 @@ from .quota import QuotaLedger
 AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 
-# (method, host, path, exact). Later phases add write rules one method and path at a time.
+# (method, host, path, exact)
 ALLOWED: tuple[tuple[str, str, str, bool], ...] = (
     ("GET", "youtube.googleapis.com", "/youtube/v3/", False),
     ("GET", "www.googleapis.com", "/youtube/v3/", False),
@@ -29,7 +29,23 @@ ALLOWED: tuple[tuple[str, str, str, bool], ...] = (
 )
 
 
-def check_request(method: str, url: str, headers: dict | None = None) -> None:
+# Allowed only on a write connection. The single DELETE removes a playlist entry.
+ALLOWED_WRITES: tuple[tuple[str, str, str, bool], ...] = tuple(
+    (method, "youtube.googleapis.com", f"/youtube/v3/{resource}", True)
+    for method, resource in (
+        ("PUT", "videos"),
+        ("PUT", "channels"),
+        ("POST", "playlists"),
+        ("PUT", "playlists"),
+        ("POST", "playlistItems"),
+        ("DELETE", "playlistItems"),
+    )
+)
+
+
+def check_request(
+    method: str, url: str, headers: dict | None = None, writes: bool = False
+) -> None:
     """Raise BlockedRequestError unless the request is explicitly allowed."""
     if any(str(key).lower().startswith("x-http-method") for key in headers or {}):
         raise BlockedRequestError("Blocked: HTTP method override headers are not allowed")
@@ -46,7 +62,7 @@ def check_request(method: str, url: str, headers: dict | None = None) -> None:
     if any(segment in (".", "..") for segment in unquote(parts.path).split("/")):
         raise refused
 
-    for allowed_method, host, path, exact in ALLOWED:
+    for allowed_method, host, path, exact in ALLOWED + (ALLOWED_WRITES if writes else ()):
         if method == allowed_method and parts.hostname == host:
             if parts.path == path if exact else parts.path.startswith(path):
                 return
@@ -60,29 +76,51 @@ def quota_cost(method: str, url: str) -> tuple[str, int] | None:
         return None
     if parts.path == "/youtube/v3/search":
         return ("search_calls", 1)
-    # Reads cost 1. Analytics has its own Google quota; counting it here is deliberately strict.
-    return ("general_units", 1)
+    # Reads cost 1, writes 50. Analytics has its own Google quota; counting it is strict.
+    return ("general_units", 1 if method == "GET" else 50)
 
 
 class GuardedHttp(httplib2.Http):
     """httplib2 client that checks and charges every request and never follows redirects."""
 
-    def __init__(self, ledger: QuotaLedger) -> None:
+    def __init__(self, ledger: QuotaLedger, writes: bool = False) -> None:
         super().__init__(timeout=30)
+        self.writes = writes
         self.follow_redirects = False
         self.ledger = ledger
 
     def request(self, uri, method="GET", body=None, headers=None, *args, **kwargs):
-        check_request(method, uri, headers)
+        check_request(method, uri, headers, self.writes)
         cost = quota_cost(method, uri)
         if cost:
             self.ledger.charge(*cost)
         return super().request(uri, method, body, headers, *args, **kwargs)
 
+    def _conn_request(self, conn, request_uri, method, body, headers):
+        """httplib2 resends after some dropped connections; a write must go only once."""
+        if method == "GET" or not self.writes or not request_uri.startswith("/youtube/"):
+            return super()._conn_request(conn, request_uri, method, body, headers)
+        conn.close()  # start fresh rather than on a possibly stale connection
+        send, sent = conn.request, []
 
-def build_service(api: str, version: str, credentials, ledger: QuotaLedger):
+        def send_once(*args, **kwargs):
+            if sent:
+                raise ConnectionError("Connection lost; the write is not resent")
+            sent.append(True)
+            return send(*args, **kwargs)
+
+        conn.request = send_once
+        try:
+            return super()._conn_request(conn, request_uri, method, body, headers)
+        finally:
+            del conn.request
+
+
+def build_service(
+    api: str, version: str, credentials, ledger: QuotaLedger, writes: bool = False
+):
     """Build a Google API client whose traffic goes through GuardedHttp."""
-    http = google_auth_httplib2.AuthorizedHttp(credentials, http=GuardedHttp(ledger))
+    http = google_auth_httplib2.AuthorizedHttp(credentials, http=GuardedHttp(ledger, writes))
     # static_discovery uses the API description shipped with the library: no fetch.
     return build(api, version, http=http, static_discovery=True, cache_discovery=False)
 

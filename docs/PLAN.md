@@ -14,7 +14,7 @@ Approved 2026-12-01.
 
 ## Scheduled writes with pre-approval (P2)
 
-Interpretation of the request, to be confirmed before P2.
+Built in P2.
 
 - **Publishing a video at a time** uses YouTube's `publishAt`. The laptop can be off.
 - **Any other write at a time:** `yt-hands approve <plan_id> --at <time>` shows the diff and takes a
@@ -46,6 +46,8 @@ src/yt_hands/
   reads.py                       channel, videos, stats, search
   analytics.py
   plans.py                       plan store, expiry, stale-state check
+  execute.py                     checks, then applies a confirmed plan
+  undo.py                        plans the reverse of an executed plan
   audit.py                       append-only JSONL
   schedule.py                    signed approvals, run-due
   writes/videos.py               metadata, privacy, soft delete, undo

@@ -16,6 +16,8 @@ SETTINGS = {
     "server.showEmailPrompt": "false",
     "browser.gatherUsageStats": "false",
     "browser.serverAddress": ADDRESS,
+    # Also suppresses the prompt that offers to install files for AI coding agents.
+    "logger.hideWelcomeMessage": "true",
     "client.showErrorDetails": "none",
     "client.toolbarMode": "minimal",
     "client.disableDataExport": "true",

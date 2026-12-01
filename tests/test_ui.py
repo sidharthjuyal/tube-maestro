@@ -273,6 +273,7 @@ def test_launcher_is_local_and_keeps_protections():
     command = launch.command(8501)
     assert "--server.address=127.0.0.1" in command
     assert "--browser.gatherUsageStats=false" in command
+    assert "--logger.hideWelcomeMessage=true" in command
     text = " ".join(command) + (UI.parent.parent.parent / ".streamlit" / "config.toml").read_text()
     assert "0.0.0.0" not in text
     assert not re.search(r"enable(XsrfProtection|CORS)\s*=", text)

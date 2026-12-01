@@ -9,6 +9,10 @@ showEmailPrompt = false
 gatherUsageStats = false
 serverAddress = "127.0.0.1"
 
+[logger]
+# Also suppresses the prompt that offers to install files for AI coding agents.
+hideWelcomeMessage = true
+
 [client]
 showErrorDetails = "none"
 toolbarMode = "minimal"

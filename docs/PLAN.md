@@ -85,3 +85,10 @@ Each ends with passing tests and a "how to try it" note.
 | P2 | enable-write, plan/execute, audit, undo, soft delete, playlists, channel settings, scheduled approvals | You run the first real write on a private test video |
 | P3 | Resumable private upload, thumbnail, `publishAt` | Upload a short test clip, schedule it, cancel the schedule |
 | P4 | README: threat model, `claude mcp add`, revoke-access steps | Follow the README from a clean clone |
+
+## Dashboard
+
+Approved 2026-12-01: a Streamlit front-end under `src/yt_hands/ui/`, without any chat or AI feature.
+Writes are enabled from the Actions page; uploads take a pasted file location. All phases were built
+together. It reuses the core for every read and write; the core gained a per-video analytics report,
+playlist contents, video categories, monetization progress and a shared "plan is ready" check.

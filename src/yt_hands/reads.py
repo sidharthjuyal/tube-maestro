@@ -12,6 +12,7 @@ from .session import Session
 
 VIDEO_ID = re.compile(r"[0-9A-Za-z_-]{11}")
 CHANNEL_ID = re.compile(r"UC[0-9A-Za-z_-]{22}")
+PLAYLIST_ID = re.compile(r"[0-9A-Za-z_-]{12,64}")
 PAGE_TOKEN = re.compile(r"[0-9A-Za-z_=-]{1,200}")
 MAX_IDS = 50
 SEARCH_TYPES = ("video", "channel")
@@ -137,6 +138,54 @@ def video_stats(session: Session, video_ids: list[str], details: bool = False) -
     videos = _fetch_videos(session, ids, details)
     found = {video["id"] for video in videos}
     return untrusted.envelope(videos=videos, not_found=[i for i in ids if i not in found])
+
+
+def all_videos(session: Session, maximum: int = 500) -> dict:
+    """Every upload, newest first, up to `maximum` (3 units per 50)."""
+    videos: list[dict] = []
+    token, total = None, 0
+    while len(videos) < maximum:
+        page = list_videos(session, MAX_IDS, token)
+        videos += page["videos"]
+        total, token = page["total"], page["next_page_token"]
+        if not token:
+            break
+    return untrusted.envelope(videos=videos[:maximum], total=total, more=bool(token))
+
+
+def playlist_videos(session: Session, playlist_id: str, maximum: int = 200) -> dict:
+    """Videos in one of your playlists (1 unit per 50)."""
+    if not PLAYLIST_ID.fullmatch(playlist_id):
+        raise InputError("Not a playlist ID")
+    items: list[dict] = []
+    request = {"part": "snippet", "playlistId": playlist_id, "maxResults": MAX_IDS}
+    while len(items) < maximum:
+        response = execute(session.youtube.playlistItems().list(**request))
+        for item in response.get("items", []):
+            snippet = item.get("snippet", {})
+            items.append(
+                {
+                    "video_id": snippet.get("resourceId", {}).get("videoId"),
+                    "position": snippet.get("position"),
+                    untrusted.KEY: untrusted.fields({"title": 100}, snippet),
+                }
+            )
+        if not response.get("nextPageToken"):
+            break
+        request["pageToken"] = response["nextPageToken"]
+    return untrusted.envelope(items=items[:maximum])
+
+
+def categories(session: Session, region: str = "US") -> dict[str, str]:
+    """Video categories that can be assigned, as {id: name} (1 unit)."""
+    if not re.fullmatch(r"[A-Z]{2}", region):
+        raise InputError("region must be a two-letter country code")
+    response = execute(session.youtube.videoCategories().list(part="snippet", regionCode=region))
+    return {
+        item["id"]: untrusted.clean(item["snippet"]["title"], 60)
+        for item in response.get("items", [])
+        if item["snippet"].get("assignable")
+    }
 
 
 def list_playlists(session: Session, limit: int = 25, page_token: str | None = None) -> dict:

@@ -4,10 +4,20 @@ from __future__ import annotations
 
 from . import audit, plans
 from .auth import require_channel
+from .config import Limits
 from .errors import ApiError, PlanError, QuotaError, YtHandsError
 from .google_api import execute as send
 from .session import Session
 from .writes import KINDS
+
+
+def load_ready(plan_id: str, limits: Limits) -> dict:
+    """A pending plan that is intact and still fresh enough to confirm."""
+    plan = plans.load(plan_id)
+    plans.validate(plan, limits)
+    if plans.expired(plan):
+        raise PlanError("The plan is more than 24 hours old. Make a new one.")
+    return plan
 
 
 def preflight(plan: dict, session: Session) -> None:

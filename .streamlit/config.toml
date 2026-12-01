@@ -1,0 +1,15 @@
+# The dashboard should be started with `python -m yt_hands ui`, which also passes these.
+# XSRF and CORS protection stay at their defaults (on).
+
+[server]
+address = "127.0.0.1"
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
+serverAddress = "127.0.0.1"
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
+disableDataExport = true

@@ -3,6 +3,10 @@
 Run from the repository folder with `.venv` active (otherwise replace `python` with
 `.venv\Scripts\python.exe`).
 
+## Dashboard
+
+`python -m yt_hands ui` opens the local dashboard. See the [README](../README.md#dashboard-windows).
+
 ## Command line
 
 ```powershell
@@ -10,6 +14,7 @@ python -m yt_hands channel
 python -m yt_hands videos --limit 10
 python -m yt_hands video VIDEO_ID --details
 python -m yt_hands analytics totals
+python -m yt_hands analytics videos --days 365
 python -m yt_hands analytics daily --days 7
 python -m yt_hands analytics traffic --start 2026-10-01 --end 2026-10-31
 python -m yt_hands analytics geography --days 365

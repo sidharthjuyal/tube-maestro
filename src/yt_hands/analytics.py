@@ -15,6 +15,12 @@ TOTALS = "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,su
 # Metric and dimension combinations from the official channel reports page.
 REPORTS: dict[str, dict] = {
     "totals": {"metrics": TOTALS},
+    "videos": {
+        "dimensions": "video",
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration",
+        "sort": "-estimatedMinutesWatched",
+        "maxResults": 200,
+    },
     "daily": {"dimensions": "day", "metrics": TOTALS, "sort": "day"},
     "traffic": {
         "dimensions": "insightTrafficSourceType",
@@ -68,6 +74,8 @@ def report(
         "endDate": last.isoformat(),
         **REPORTS[kind],
     }
+    if video_ids and kind == "videos":
+        raise InputError("The videos report ranks videos and takes no video filter")
     if video_ids:
         request["filters"] = f"video=={','.join(check_video_ids(video_ids))}"
     response = execute(session.analytics.reports().query(**request))

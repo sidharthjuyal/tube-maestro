@@ -1,8 +1,8 @@
 # Tube Maestro
 
 Tube Maestro is a digital employee for managing a YouTube channel. Its toolkit, **yt-hands**, is a
-small, personal set of YouTube tools used from a command line or by Claude through a local MCP
-server. It is hands only: no strategy, memory or "intelligence" layers.
+small, personal set of YouTube tools used from a local dashboard, a command line, or by Claude
+through a local MCP server. It is hands only: no strategy, memory or "intelligence" layers.
 
 ## What it does
 
@@ -22,6 +22,45 @@ server. It is hands only: no strategy, memory or "intelligence" layers.
 
 Commands are listed in [usage](docs/USAGE.md). Run them from the repository folder with `.venv`
 active, or replace `python` with `.venv\Scripts\python.exe` (macOS and Linux: `.venv/bin/python`).
+
+## Dashboard (Windows)
+
+After setup, double-click [start-dashboard.cmd](start-dashboard.cmd), or run this in the repository
+folder:
+
+```powershell
+.venv\Scripts\python.exe -m yt_hands ui
+```
+
+It opens <http://127.0.0.1:8501>. Press Ctrl+C or close the window to stop it. If the port is taken,
+add `--port 8502`.
+
+| Page | What you can do |
+|---|---|
+| Overview | Verified channel, subscribers, views, quota against budget |
+| Monetization progress | Progress bars for both tiers, from `monetization.yaml` |
+| Videos | Sort and filter; tick a row for details |
+| Analytics | Views, watch time, traffic sources and countries for a date range |
+| Actions | Enable writes; edit, change privacy, soft delete, playlists, upload, thumbnail |
+| Audit and undo | Review waiting and scheduled plans, history, undo |
+| Manual checklist | YouTube Studio steps for name, handle and picture |
+
+Every change is **Preview**, then check the before and after, then **Confirm and apply**. Making
+something public needs an extra tick. A plan can be applied only once. Reads are cached for 10
+minutes; use **Refresh** for new data. For uploads, paste the file's location (Shift + right-click,
+**Copy as path**) and keep the page open until it finishes.
+
+**Local only.** The dashboard listens on `127.0.0.1`, refuses to start on any other address, has
+Streamlit's usage statistics off, and keeps its request-forgery protections on. Do not deploy it,
+share it, tunnel it or change the address. It has no password: anyone who can use this computer,
+including another user account on it, can open it while it runs.
+
+**Windows Application Control.** `pandas` and `protobuf` are pinned to older releases because Smart
+App Control blocked newer builds on the development laptop. If an upgrade stops the dashboard with
+"An Application Control policy has blocked this file", go back to the pinned versions.
+
+To update thresholds, edit `src/yt_hands/monetization.yaml` (or copy it to
+`~/.yt-hands/monetization.yaml`) and change `last_verified`.
 
 ## Connect Claude
 
@@ -70,8 +109,8 @@ not a security boundary.
 ## Safety rules
 
 - Read-only by default. Writing needs a second token, added on purpose.
-- Every write is planned (before and after, cost, plan ID), then confirmed by typing that ID, or
-  pre-approved for a set time.
+- Every write is planned (before and after, cost, plan ID), then confirmed by typing that ID in a
+  terminal or pressing Confirm in the dashboard, or pre-approved for a set time.
 - A plan runs once and is refused if the target changed. Unused plans expire after 24 hours.
 - "Delete" sets a video to private. The only delete request removes a playlist entry.
 - Uploads are private. Publishing is a separate step.
@@ -102,6 +141,8 @@ are trustworthy, and you read each diff before confirming it.
 | Secrets leaked to disk or Git | Tokens only in the OS credential store; secret scan before commit | The scan matches known patterns only |
 | A tool argument reads other files or network shares | Upload accepts local video and image files, checked by content; network paths and links refused | A plan can name any such file on your disk. Check the path. |
 | Repeated or duplicate writes | Single-use plans; writes sent once; only an open upload session is resumed | After an `unknown` result, check YouTube yourself |
+| A web page tries to drive the dashboard | Loopback only; XSRF and CORS protection on; other host names refused | A program that can control your browser can click Confirm |
+| Text on YouTube injects content into the dashboard | Shown only as plain text or table cells; no raw HTML | Depends on Streamlit's rendering |
 | Runaway use | Batch cap and daily budget with hard stop | The ledger counts only this tool, and you can edit it |
 
 ### Limits you should know
@@ -110,6 +151,8 @@ are trustworthy, and you read each diff before confirming it.
   terminal access: it can read the credential store, call the library or edit the source. The
   typed confirmation guards against accidents and against instructions that only reach the MCP
   tools. Keep terminal permission prompts on.
+- **The dashboard's confirmation is weaker than the terminal's.** It is a button, in the same
+  program that can write. Turn writes off when you are not editing.
 - **The write token can delete.** Google has no permission that edits without allowing deletion.
   The block on deletion is in this code. Remove the token when you won't be writing for a while.
 - **The audit log is not tamper-proof.** The code only appends to it, but the file is yours.

@@ -1,0 +1,33 @@
+# YouTube Partner Program thresholds. Check the source pages and update "last_verified".
+# To override, copy this file to ~/.yt-hands/monetization.yaml
+last_verified: "2026-12-01"
+sources:
+  - https://support.google.com/youtube/answer/72851
+  - https://support.google.com/youtube/answer/12843009
+
+watch_hours_window_days: 365
+
+tiers:
+  early:
+    name: Early tier (fan funding and Shopping)
+    versions:
+      - from: "2026-01-01"
+        subscribers: 500
+        watch_hours: 3000
+        public_uploads_90_days: 3
+        shorts_views_alternative: "3 million Shorts views in 90 days"
+    notes:
+      - "The 3-uploads requirement comes from the project brief; the pages checked did not confirm it."
+  ads:
+    name: Ads tier
+    versions:
+      - from: "2026-01-01"
+        subscribers: 1000
+        watch_hours: 4000
+        shorts_views_alternative: "10 million Shorts views in 90 days"
+      - from: "2027-02-01"
+        subscribers: 1000
+        watch_hours: 8000
+        shorts_views_alternative: "20 million Shorts views in 90 days"
+    notes:
+      - "The 2027 numbers apply to new members; existing members are not affected."

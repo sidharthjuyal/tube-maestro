@@ -64,7 +64,7 @@ def video_stats(video_ids: list[str], details: bool = False, profile: str | None
 
 @server.tool(annotations=READ, structured_output=False)
 def analytics_report(
-    report: Literal["totals", "daily", "traffic", "geography"] = "totals",
+    report: Literal["totals", "videos", "daily", "traffic", "geography"] = "totals",
     start: str | None = None,
     end: str | None = None,
     days: int = 28,

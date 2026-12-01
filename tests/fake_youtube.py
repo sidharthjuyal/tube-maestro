@@ -15,6 +15,7 @@ from yt_hands.session import Session
 
 VIDEO, SECOND, FOREIGN = "videoAAAAA1", "videoBBBBB2", "foreignVid3"
 PLAYLIST = "PLaaaaaaaaaaaaaa"
+UPLOADS = "UUuploadsuploads"
 
 
 def video(video_id, channel=CHANNEL, privacy="public", title="Old title"):
@@ -55,6 +56,8 @@ class FakeYouTube:
         self.channel = {
             "id": CHANNEL,
             "snippet": {"title": "Name"},
+            "statistics": {"subscriberCount": "1340", "viewCount": "9", "videoCount": "2"},
+            "contentDetails": {"relatedPlaylists": {"uploads": UPLOADS}},
             "brandingSettings": {
                 "channel": {"title": "Name", "description": "About", "country": "IN"},
                 "image": {"bannerExternalUrl": "banner"},
@@ -82,6 +85,8 @@ class FakeYouTube:
             self.writes.append((method, name, data or query))
             if len(self.writes) == self.fail_write_number:
                 return 400, {"error": {"message": "refused by test"}}
+        if name == "reports":
+            return 200, self.report(query)
         if method == "GET":
             return 200, {"items": copy.deepcopy(self.find(name, query))}
         if method == "DELETE":
@@ -111,14 +116,35 @@ class FakeYouTube:
     def find(self, name, query):
         if name == "channels":
             return [self.channel]
+        if name == "videoCategories":
+            return [
+                {"id": i, "snippet": {"title": t, "assignable": True}}
+                for i, t in (("10", "Music"), ("22", "People"))
+            ]
         if name == "playlistItems":
+            if query["playlistId"] == UPLOADS:
+                return [
+                    {"contentDetails": {"videoId": v["id"]}}
+                    for v in self.videos.values()
+                    if v["snippet"]["channelId"] == CHANNEL
+                ]
             return [
                 i for i in self.items.values()
                 if i["snippet"]["playlistId"] == query["playlistId"]
-                and i["snippet"]["resourceId"]["videoId"] == query["videoId"]
+                and query.get("videoId") in (None, i["snippet"]["resourceId"]["videoId"])
             ]
         store = self.videos if name == "videos" else self.playlists
-        return [store[query["id"]]] if query["id"] in store else []
+        if query.get("mine"):
+            return list(store.values())
+        return [store[i] for i in query["id"].split(",") if i in store]
+
+    def report(self, query):
+        metrics = query["metrics"].split(",")
+        dimension = query.get("dimensions")
+        value = {"video": VIDEO, "day": "2026-11-01", "country": "IN"}.get(dimension, "YT_SEARCH")
+        names = ([dimension] if dimension else []) + metrics
+        row = ([value] if dimension else []) + [120] * len(metrics)
+        return {"columnHeaders": [{"name": n} for n in names], "rows": [row]}
 
     def add_item(self, video_id, item_id="item0", position=0):
         self.items[item_id] = {
@@ -132,7 +158,7 @@ class FakeYouTube:
 
     def session(self, limits=Limits(), writes=False):
         ledger = QuotaLedger(limits)
-        youtube = build_service(
-            "youtube", "v3", Credentials(token="t"), ledger, writes=writes
-        )
-        return Session(Profile("main", CHANNEL, "main"), ledger, youtube, None)
+        credentials = Credentials(token="t")
+        youtube = build_service("youtube", "v3", credentials, ledger, writes=writes)
+        analytics = build_service("youtubeAnalytics", "v2", credentials, ledger)
+        return Session(Profile("main", CHANNEL, "main"), ledger, youtube, analytics)

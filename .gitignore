@@ -45,3 +45,6 @@ Thumbs.db
 
 # Local MCP client config
 .mcp.json
+
+# Never commit dashboard secrets
+.streamlit/secrets.toml

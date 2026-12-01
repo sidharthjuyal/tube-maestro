@@ -93,6 +93,12 @@ def _playlists(args) -> None:
     _print_json(reads.list_playlists(connect(args.profile), args.limit, args.page_token))
 
 
+def _ui(args) -> None:
+    from .ui import launch  # imported only when needed: Streamlit is large
+
+    launch.run(args.port)
+
+
 def _quota(args) -> None:
     _print_json(quota_status())
 
@@ -165,6 +171,9 @@ def build_parser() -> argparse.ArgumentParser:
             )
     _add_read_commands(commands)
     cli_writes.add_commands(commands)
+    ui = commands.add_parser("ui", help="open the local dashboard")
+    ui.add_argument("--port", type=int, default=8501)
+    ui.set_defaults(run=_ui)
     return parser
 
 

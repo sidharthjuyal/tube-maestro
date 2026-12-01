@@ -65,11 +65,8 @@ def _disable_write(args) -> None:
 
 
 def _execute(args) -> None:
-    plan = plans.load(args.plan_id)
+    plan = execute.load_ready(args.plan_id, config.load_config().limits)
     session = connect_write(plan.get("profile"))
-    plans.validate(plan, session.ledger.limits)
-    if plans.expired(plan):
-        raise PlanError("The plan is more than 24 hours old. Make a new one.")
     print(plans.render(plan))
     confirm(plan["plan_id"], "execute")
     result = execute.run(plan, session, source="pending", approval="typed")
@@ -82,11 +79,8 @@ def _execute(args) -> None:
 
 
 def _approve(args) -> None:
-    plan = plans.load(args.plan_id)
     cfg = config.load_config()
-    plans.validate(plan, cfg.limits)
-    if plans.expired(plan):
-        raise PlanError("The plan is more than 24 hours old. Make a new one.")
+    plan = execute.load_ready(args.plan_id, cfg.limits)
     auth.load_write_credentials(cfg.profile(plan.get("profile")))  # fail now, not at run time
     moment = schedule.run_time(args.at, args.window)
     print(plans.render(plan))

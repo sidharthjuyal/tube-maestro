@@ -28,14 +28,31 @@ You should not need billing for this. Don't create API keys or service accounts.
 
 ## 3. Publishing status
 
-In [Audience](https://console.developers.google.com/auth/audience), click **Publish app** so the
-status reads **In production**. In **Testing**, the login expires every 7 days.
+The aim is **In production**. In **Testing**, the login expires every 7 days, which would also
+break scheduled writes. The console keeps **Publish app** disabled until a homepage and a privacy
+policy URL are set. This repository provides both through GitHub Pages.
 
-- You do **not** need to submit for verification for your own use. Expect an "unverified app"
-  warning at login.
-- Google says external production apps need homepage and privacy policy links. If the console will
-  not let you publish without them, stay in **Testing**, add yourself under **Test users**, and
-  expect to log in again weekly.
+1. On GitHub: repository **Settings** → **Pages**. Source **Deploy from a branch**, branch `main`,
+   folder `/docs`, **Save**. Wait until <https://sidharthjuyal.github.io/tube-maestro/> loads.
+2. In [Branding](https://console.developers.google.com/auth/branding) set:
+
+   | Field | Value |
+   |---|---|
+   | App name | `Tube Maestro` |
+   | User support email | your email |
+   | Application home page | `https://sidharthjuyal.github.io/tube-maestro/` |
+   | Privacy policy link | `https://sidharthjuyal.github.io/tube-maestro/privacy.html` |
+   | Authorized domains | `sidharthjuyal.github.io` |
+   | Developer contact | your email |
+
+   Leave the logo empty, and save.
+3. In [Audience](https://console.developers.google.com/auth/audience), click **Publish app**.
+
+You do **not** need to submit for verification for your own use. Expect an "unverified app" warning
+at login. If you logged in while in Testing, run `login` again after publishing.
+
+**To start right away, or if publishing is refused:** stay in **Testing**, add the Google account
+that owns the channel under **Test users**, and log in again weekly.
 
 ## 4. Desktop client
 

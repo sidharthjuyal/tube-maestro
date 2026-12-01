@@ -8,12 +8,12 @@ through a local stdio MCP server or a CLI. It is hands only: no strategy, memory
 
 ## Status
 
-**P0 done:** scaffold, read-only login, channel check, secret-scan hook. There are no read tools,
-write tools or MCP server yet.
+**P1 done:** read tools in the command line and MCP server, daily quota budget, labelling of
+YouTube text. There are no write tools yet.
 
 ## Start
 
-Follow the [Google Cloud and OAuth setup](docs/SETUP_GOOGLE.md).
+Follow the [Google Cloud and OAuth setup](docs/SETUP_GOOGLE.md), then [try it](docs/USAGE.md).
 
 Run the tests with `.venv\Scripts\python.exe -m pytest`.
 

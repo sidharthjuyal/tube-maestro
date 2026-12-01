@@ -12,7 +12,7 @@ charged again.
 | Need | Method | Cost | Notes |
 |---|---|---|---|
 | Channel overview | `channels.list` (`mine=true`) | 1 | |
-| List own videos | `playlistItems.list` on uploads playlist, then `videos.list` | 1 + 1 per page | **Unverified:** docs don't say private videos appear in the uploads playlist. Check live in P1. Batch limit for `videos.list` ids is not stated. |
+| List own videos | `channels.list`, `playlistItems.list` on uploads playlist, `videos.list` | 3 per page | Docs don't say private videos appear in the uploads playlist; a live check on 2026-12-01 showed they do. Batch limit for `videos.list` ids is not stated; the tool uses 50. |
 | Per-video stats | `videos.list` | 1 | |
 | Public search | `search.list` | 1 call (search bucket) | Max 50 results per page. |
 | Analytics | `reports.query` (`ids=channel==MINE`) | see conflicts | 48-72 h latency. |

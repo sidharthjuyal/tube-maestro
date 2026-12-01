@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "yt-hands": {
+      "type": "stdio",
+      "command": ".venv/Scripts/python.exe",
+      "args": ["-m", "yt_hands.mcp_server"]
+    }
+  }
+}

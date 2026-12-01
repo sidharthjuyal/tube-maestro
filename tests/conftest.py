@@ -15,10 +15,18 @@ OTHER_CHANNEL = "UC" + "b" * 22
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
+    real_connect = socket.socket.connect
+
     def refuse(*args, **kwargs):
         raise AssertionError("Tests must not use the network")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
+    def loopback_only(sock, address):
+        # asyncio on Windows connects to itself over loopback to start an event loop.
+        if address[0] in ("127.0.0.1", "::1"):
+            return real_connect(sock, address)
+        refuse()
+
+    monkeypatch.setattr(socket.socket, "connect", loopback_only)
     monkeypatch.setattr(socket, "create_connection", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
 

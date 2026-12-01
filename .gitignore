@@ -42,3 +42,6 @@ htmlcov/
 .claude/settings.local.json
 Thumbs.db
 .DS_Store
+
+# Local MCP client config
+.mcp.json

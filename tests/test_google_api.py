@@ -5,8 +5,10 @@ import pytest
 from google.oauth2.credentials import Credentials
 
 from conftest import CHANNEL
+from yt_hands.config import Limits
 from yt_hands.errors import BlockedRequestError
 from yt_hands.google_api import TOKEN_URI, GuardedHttp, build_service, check_request
+from yt_hands.quota import QuotaLedger
 
 API = "https://youtube.googleapis.com/youtube/v3/channels?mine=true"
 
@@ -61,15 +63,16 @@ def test_error_does_not_echo_the_query_string():
 
 
 def test_redirects_are_not_followed():
-    assert GuardedHttp().follow_redirects is False
+    assert GuardedHttp(QuotaLedger(Limits())).follow_redirects is False
 
 
 def test_blocked_request_never_reaches_the_transport(monkeypatch):
     sent = []
     monkeypatch.setattr(httplib2.Http, "request", lambda *a, **k: sent.append(a))
     with pytest.raises(BlockedRequestError):
-        GuardedHttp().request("https://attacker.example/")
+        GuardedHttp(ledger := QuotaLedger(Limits())).request("https://attacker.example/")
     assert sent == []
+    assert ledger.status()["general_units"]["used"] == 0
 
 
 def test_token_refresh_and_api_call_both_pass_the_guard(monkeypatch):
@@ -89,10 +92,12 @@ def test_token_refresh_and_api_call_both_pass_the_guard(monkeypatch):
     credentials = Credentials(
         token=None, refresh_token="r", token_uri=TOKEN_URI, client_id="c", client_secret="s"
     )
-    youtube = build_service("youtube", "v3", credentials)
+    ledger = QuotaLedger(Limits())
+    youtube = build_service("youtube", "v3", credentials, ledger)
     result = youtube.channels().list(part="id", mine=True).execute()
 
     assert result["items"][0]["id"] == CHANNEL
+    assert ledger.status()["general_units"]["used"] == 1  # the token refresh is free
     assert sent == [
         ("POST", TOKEN_URI),
         ("GET", "https://youtube.googleapis.com/youtube/v3/channels"),
@@ -102,7 +107,7 @@ def test_token_refresh_and_api_call_both_pass_the_guard(monkeypatch):
 @pytest.mark.parametrize("method", ["delete", "update"])
 def test_library_write_calls_are_blocked(method):
     """No write can leave the machine in this phase."""
-    youtube = build_service("youtube", "v3", Credentials(token="t"))
+    youtube = build_service("youtube", "v3", Credentials(token="t"), QuotaLedger(Limits()))
     if method == "delete":
         request = youtube.videos().delete(id="x")
     else:

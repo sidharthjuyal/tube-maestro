@@ -9,14 +9,13 @@ import json
 from pathlib import Path
 
 import keyring
-from google.auth.exceptions import GoogleAuthError, RefreshError
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.errors import HttpError
 
-from .config import Profile
+from .config import Profile, load_config
 from .errors import AuthError
-from .google_api import AUTH_URI, TOKEN_URI, build_service
+from .google_api import AUTH_URI, TOKEN_URI, build_service, execute
+from .quota import QuotaLedger
 
 SERVICE = "yt-hands"
 CLIENT_ENTRY = "oauth-client"
@@ -116,22 +115,13 @@ def has_read_token(profile: Profile) -> bool:
 
 def fetch_authorized_channels(credentials) -> list[dict]:
     """Channels the credentials are bound to (costs 1 quota unit)."""
-    try:
-        youtube = build_service("youtube", "v3", credentials)
-        response = youtube.channels().list(part="id,snippet", mine=True).execute()
-    except RefreshError:
-        raise AuthError(
-            "The token has expired or was revoked. Run: yt-hands login "
-            "(apps in Testing mode expire after 7 days)"
-        ) from None
-    except HttpError as exc:
-        raise AuthError(f"YouTube API error {exc.resp.status}: {exc.reason}") from None
-    except (GoogleAuthError, OSError) as exc:
-        raise AuthError(f"Could not reach Google: {type(exc).__name__}") from None
+    ledger = QuotaLedger(load_config().limits)
+    youtube = build_service("youtube", "v3", credentials, ledger)
+    response = execute(youtube.channels().list(part="id,snippet", mine=True))
     return response.get("items", [])
 
 
-def _require_channel(profile: Profile, channels: list[dict]) -> str:
+def require_channel(profile: Profile, channels: list[dict]) -> str:
     """Return the channel title, or refuse if the token is not for this profile."""
     if len(channels) == 1 and channels[0].get("id") == profile.channel_id:
         return channels[0].get("snippet", {}).get("title", "")
@@ -175,7 +165,7 @@ def login_read(profile: Profile) -> str:
     if not credentials.refresh_token:
         raise AuthError("Google returned no refresh token. Nothing stored.")
 
-    title = _require_channel(profile, fetch_authorized_channels(credentials))
+    title = require_channel(profile, fetch_authorized_channels(credentials))
     _save(
         _read_entry(profile),
         {"refresh_token": credentials.refresh_token, "channel_id": profile.channel_id},
@@ -202,7 +192,7 @@ def load_read_credentials(profile: Profile) -> Credentials:
 
 def verify_channel(profile: Profile) -> str:
     """Live check that the stored token still matches the profile's channel."""
-    return _require_channel(profile, fetch_authorized_channels(load_read_credentials(profile)))
+    return require_channel(profile, fetch_authorized_channels(load_read_credentials(profile)))
 
 
 def logout(profile: Profile) -> bool:

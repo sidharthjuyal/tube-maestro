@@ -42,6 +42,7 @@ src/yt_hands/
   google_api.py                  the only network layer: host and method allowlist, quota charge
   quota.py                       per-bucket daily ledger, hard stop
   untrusted.py                   labels YouTube-sourced text
+  session.py                     read-only connection for a profile
   reads.py                       channel, videos, stats, search
   analytics.py
   plans.py                       plan store, expiry, stale-state check

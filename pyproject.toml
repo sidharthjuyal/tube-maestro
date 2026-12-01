@@ -13,6 +13,7 @@ dependencies = [
     "keyring==25.7.0",
     "mcp==2.3.0",
     "pyyaml==6.0.4",
+    "tzdata==2026.6",
 ]
 
 [project.scripts]

@@ -15,3 +15,15 @@ class AuthError(YtHandsError):
 
 class BlockedRequestError(YtHandsError):
     """An outgoing request is not on the allowlist."""
+
+
+class QuotaError(YtHandsError):
+    """The daily quota budget would be exceeded, or cannot be tracked."""
+
+
+class ApiError(YtHandsError):
+    """Google refused a request or could not be reached."""
+
+
+class InputError(YtHandsError):
+    """An argument is invalid."""

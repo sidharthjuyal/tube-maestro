@@ -1,0 +1,44 @@
+# Secrets: OAuth client files, tokens, env files
+client_secret*.json
+client_secrets*.json
+credentials*.json
+token*.json
+*.token
+*.pem
+*.key
+.env
+.env.*
+secrets/
+
+# Local config and runtime data (personal channel IDs, audit log, write plans)
+profiles.yaml
+*.jsonl
+.yt-hands/
+data/
+logs/
+*.log
+
+# Media used for upload tests
+*.mp4
+*.mov
+*.mkv
+*.webm
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+.claude/settings.local.json
+Thumbs.db
+.DS_Store

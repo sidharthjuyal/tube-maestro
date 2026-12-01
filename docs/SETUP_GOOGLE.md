@@ -64,7 +64,8 @@ Google deletes OAuth clients that go unused for six months (with 30 days' notice
 
 ## 5. Install and log in
 
-From the repository folder:
+**Fresh clone only.** Skip this if the `.venv` folder already exists. Use a terminal where no
+virtual environment is active (run `deactivate` first), because `.venv` has no `pip`.
 
 ```powershell
 python -m pip install --user uv
@@ -75,16 +76,20 @@ git config core.hooksPath .githooks
 Find your channel ID: on YouTube, switch to your channel, then open
 <https://www.youtube.com/account_advanced>. It starts with `UC`.
 
+Run these from the repository folder, with or without `.venv` active (macOS and Linux: use
+`.venv/bin/python`):
+
 ```powershell
-python -m uv run python -m yt_hands init --channel-id UCxxxxxxxxxxxxxxxxxxxxxx
-python -m uv run python -m yt_hands client import "C:\path\to\client_secret_....json"
+.venv\Scripts\python.exe -m yt_hands init --channel-id UCxxxxxxxxxxxxxxxxxxxxxx
+.venv\Scripts\python.exe -m yt_hands client import "C:\path\to\client_secret_....json"
 Remove-Item "C:\path\to\client_secret_....json"
-python -m uv run python -m yt_hands login
-python -m uv run python -m yt_hands status --verify
+.venv\Scripts\python.exe -m yt_hands login
+.venv\Scripts\python.exe -m yt_hands status --verify
 ```
 
-Where a message says `yt-hands <command>`, run `python -m uv run python -m yt_hands <command>`.
-The short `yt-hands.exe` launcher can be blocked by Windows Application Control.
+Where a message says `yt-hands <command>`, run
+`.venv\Scripts\python.exe -m yt_hands <command>`. The short `yt-hands.exe` launcher can be blocked
+by Windows Application Control.
 
 At login, the browser asks which account to use. **Pick the Brand Account channel**, not your
 personal account. On the unverified-app screen, check that the app is yours, then continue through
@@ -102,6 +107,6 @@ the advanced option. Allow both permissions.
 
 ## Revoking access
 
-- `python -m uv run python -m yt_hands logout` removes the local token only.
+- `.venv\Scripts\python.exe -m yt_hands logout` removes the local token only.
 - Revoke at <https://myaccount.google.com/permissions> (switch to the Brand Account if the app is
   listed there). Expect this to end every token for the project.

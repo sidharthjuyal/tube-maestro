@@ -15,7 +15,7 @@ write tools or MCP server yet.
 
 Follow the [Google Cloud and OAuth setup](docs/SETUP_GOOGLE.md).
 
-Run the tests with `python -m uv run python -m pytest`.
+Run the tests with `.venv\Scripts\python.exe -m pytest`.
 
 ## Documents
 

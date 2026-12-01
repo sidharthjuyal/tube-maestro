@@ -19,19 +19,30 @@ def render(ctx: common.Context) -> None:
         report = None
     rows = logic.video_rows(data["videos"], report)
 
-    left, right = st.columns(2)
-    wanted = left.multiselect("Privacy", ["public", "unlisted", "private"])
-    search = right.text_input("Title contains")
+    left, right = st.columns([2, 3], vertical_alignment="bottom")
+    wanted = left.pills("Privacy", ["public", "unlisted", "private"], selection_mode="multi")
+    search = right.text_input("Search titles", icon=":material/search:")
     if wanted:
         rows = [row for row in rows if row["Privacy"] in wanted]
     if search:
         rows = [row for row in rows if search.lower() in row["Title"].lower()]
 
     st.caption(
-        f"{len(rows)} of {len(data['videos'])} videos. Click a column to sort, or a row's "
-        "checkbox for details. Watch time covers the top 200 videos and lags 48-72 hours."
+        f"Showing {len(rows)} of {len(data['videos'])}. Click a column to sort, or tick a row "
+        "for details. Watch time lags 2-3 days."
     )
-    selected = common.pick(rows, key="videos-table")
+    selected = common.pick(
+        rows,
+        key="videos-table",
+        height=460,
+        columns={
+            "Title": st.column_config.TextColumn("Title", width="large"),
+            "Views": st.column_config.NumberColumn("Views", format="localized"),
+            "Watch time (min)": st.column_config.NumberColumn(
+                "Watch time (min)", format="localized"
+            ),
+        },
+    )
     if selected:
         details(ctx, selected[0])
     common.freshness(age, "videos")

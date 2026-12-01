@@ -11,7 +11,7 @@ import os
 import sys
 import time
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -25,6 +25,19 @@ LOCK_TIMEOUT_SECONDS = 10
 
 def today() -> str:
     return datetime.now(PACIFIC).date().isoformat()
+
+
+def next_reset(now: datetime | None = None) -> datetime:
+    """The next midnight in Pacific time, as UTC."""
+    local = (now or datetime.now(timezone.utc)).astimezone(PACIFIC)
+    midnight = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), PACIFIC)
+    return midnight.astimezone(timezone.utc)
+
+
+def seconds_until_reset(now: datetime | None = None) -> int:
+    now = now or datetime.now(timezone.utc)
+    # Subtract in UTC so that daylight-saving days of 23 or 25 hours come out right.
+    return max(int((next_reset(now) - now.astimezone(timezone.utc)).total_seconds()), 0)
 
 
 @contextmanager

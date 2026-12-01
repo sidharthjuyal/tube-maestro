@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 
 from conftest import CHANNEL, OTHER_CHANNEL
 from fake_youtube import PLAYLIST, VIDEO, FakeYouTube
-from yt_hands import audit, auth, monetization, plans, reads, session
+from yt_hands import audit, auth, monetization, plans, quota, reads, session
 from yt_hands.config import create_config
 from yt_hands.errors import ConfigError, InputError, PlanError
 from yt_hands.ui import guard, launch, logic
@@ -67,7 +67,7 @@ def test_every_page_renders_without_writing(youtube, view):
     at = page(view)
     assert not at.exception, at.exception[0].message if at.exception else ""
     assert not at.error, [e.value for e in at.error]
-    assert "Channel verified" in at.success[0].value
+    assert "Channel verified" in markdown_like(at)
     assert youtube.writes == []
     assert "attacker.example" not in markdown_like(at)
 
@@ -158,7 +158,7 @@ def test_undo_goes_through_review(youtube):
 
 def test_privacy_page_builds_a_plan_without_writing(youtube):
     at = page("actions")
-    at.radio(key="section").set_value("Playlists").run()
+    at.segmented_control(key="section").set_value("Playlists").run()
     at.text_input(key="new-title").input("Covers")  # form values are sent with the button
     button(at, "Preview new playlist").click().run()
     assert "review" in at.session_state and youtube.writes == []
@@ -219,6 +219,33 @@ def test_public_uploads_in_90_days():
     assert monetization.public_uploads_since(videos) == 1
 
 
+@pytest.mark.parametrize(
+    "now,expected",
+    [
+        # 2026-12-01 13:00 UTC is 05:00 Pacific: 19 hours to midnight.
+        (datetime(2026, 12, 1, 13, 0, tzinfo=timezone.utc), 19 * 3600),
+        (datetime(2026, 12, 2, 7, 59, 59, tzinfo=timezone.utc), 1),
+        (datetime(2026, 12, 2, 8, 0, 0, tzinfo=timezone.utc), 24 * 3600),
+        # Clocks go back on 2026-11-01, so that Pacific day lasts 25 hours.
+        (datetime(2026, 11, 1, 7, 0, 0, tzinfo=timezone.utc), 25 * 3600),
+        # Clocks go forward on 2026-03-08: 23 hours.
+        (datetime(2026, 3, 8, 8, 0, 0, tzinfo=timezone.utc), 23 * 3600),
+    ],
+)
+def test_time_until_quota_reset(now, expected):
+    assert quota.seconds_until_reset(now) == expected
+
+
+def test_timer_is_shown_and_costs_nothing(youtube):
+    at = page("checklist")
+    used = session.quota_status()["general_units"]["used"]
+    (timer,) = at.sidebar.metric
+    assert "quota resets in" in timer.label
+    assert re.fullmatch(r"\d\dh \d\dm \d\ds", timer.value)
+    at.run()
+    assert session.quota_status()["general_units"]["used"] == used
+
+
 def test_bad_thresholds_file(tmp_path):
     path = tmp_path / "m.yaml"
     path.write_text("last_verified: soon", encoding="utf-8")
@@ -274,6 +301,7 @@ def test_launcher_is_local_and_keeps_protections():
     assert "--server.address=127.0.0.1" in command
     assert "--browser.gatherUsageStats=false" in command
     assert "--logger.hideWelcomeMessage=true" in command
+    assert "--client.showErrorLinks=false" in command
     text = " ".join(command) + (UI.parent.parent.parent / ".streamlit" / "config.toml").read_text()
     assert "0.0.0.0" not in text
     assert not re.search(r"enable(XsrfProtection|CORS)\s*=", text)

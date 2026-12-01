@@ -45,6 +45,10 @@ add `--port 8502`.
 | Audit and undo | Review waiting and scheduled plans, history, undo |
 | Manual checklist | YouTube Studio steps for name, handle and picture |
 
+The sidebar shows a live countdown to the daily YouTube quota reset (midnight Pacific time, shown
+in your local time). It pauses while you are reviewing a change. Light and dark colours follow your
+system setting and are set in `.streamlit/config.toml`.
+
 Every change is **Preview**, then check the before and after, then **Confirm and apply**. Making
 something public needs an extra tick. A plan can be applied only once. Reads are cached for 10
 minutes; use **Refresh** for new data. For uploads, paste the file's location (Shift + right-click,

@@ -10,29 +10,44 @@ def render(ctx: common.Context) -> None:
         return
     thresholds, have, age = common.monetization_data(ctx)
     st.info(
-        f"Watch hours count over a rolling {thresholds['watch_hours_window_days']}-day window. "
-        "YouTube counts only qualified public watch hours; private, unlisted and Shorts time "
-        "is excluded. The figure here includes all watch time, so treat it as an upper bound."
+        f"Watch hours count over a rolling **{thresholds['watch_hours_window_days']}-day "
+        "window**. YouTube counts only qualified public watch hours, so the figure here "
+        "(all watch time) is an upper bound.",
+        icon=":material/info:",
     )
-    for tier in monetization.progress(thresholds, have):
-        st.subheader(tier["name"])
-        for row in tier["requirements"]:
-            st.progress(
-                row["fraction"],
-                text=f"{row['requirement']}: {row['have']:,} of {row['need']:,}",
+    tiers = monetization.progress(thresholds, have)
+    for column, tier in zip(st.columns(len(tiers) or 1), tiers):
+        with column.container(border=True, height="stretch"):
+            st.subheader(tier["name"], anchor=False)
+            done = sum(row["fraction"] >= 1 for row in tier["requirements"])
+            st.badge(
+                f"{done} of {len(tier['requirements'])} reached",
+                icon=":material/check_circle:" if tier["met"] else ":material/pending:",
+                color="green" if tier["met"] else "orange",
             )
-        if tier["met"]:
-            st.success("The numbers shown here meet this tier. YouTube Studio is the authority.")
-        if tier["shorts_alternative"]:
-            st.caption(f"Instead of watch hours: {tier['shorts_alternative']} (not tracked here).")
-        for change in tier["upcoming"]:
-            st.warning(
-                f"From {change['from']}: {change['subscribers']:,} subscribers and "
-                f"{change['watch_hours']:,} watch hours."
-            )
-        for note in tier["notes"]:
-            st.caption(note)
-    st.caption(f"Thresholds last verified {thresholds['last_verified']} (monetization.yaml).")
-    for source in thresholds.get("sources", []):
-        st.text(source)
+            for row in tier["requirements"]:
+                left = max(row["need"] - row["have"], 0)
+                st.progress(
+                    row["fraction"],
+                    text=f"{row['requirement']}: {row['have']:,} of {row['need']:,}",
+                )
+                st.caption(
+                    ":material/check: Reached" if not left else f"{left:,.0f} to go"
+                )
+            for change in tier["upcoming"]:
+                st.warning(
+                    f"From {change['from']}: {change['subscribers']:,} subscribers and "
+                    f"{change['watch_hours']:,} watch hours.",
+                    icon=":material/event:",
+                )
+            if tier["shorts_alternative"]:
+                st.caption(
+                    f"Instead of watch hours: {tier['shorts_alternative']} (not tracked here)."
+                )
+            for note in tier["notes"]:
+                st.caption(note)
+    with st.expander(f"Where these numbers come from (checked {thresholds['last_verified']})"):
+        st.caption("Edit monetization.yaml to update them.")
+        for source in thresholds.get("sources", []):
+            st.text(source)
     common.freshness(age, "monetization")

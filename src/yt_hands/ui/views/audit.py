@@ -8,7 +8,19 @@ from .. import common, logic
 def render(ctx: common.Context) -> None:
     common.confirm_panel(ctx)
 
-    st.subheader("Waiting for confirmation")
+    pending_tab, scheduled_tab, history_tab = st.tabs(
+        [":material/hourglass_top: Waiting", ":material/schedule: Scheduled",
+         ":material/history: History"]
+    )
+    with pending_tab:
+        pending()
+    with scheduled_tab:
+        upcoming()
+    with history_tab:
+        history(ctx)
+
+
+def pending() -> None:
     waiting = [p for p in plans.listing() if not plans.expired(p)]
     st.caption("Includes plans made from the command line or by Claude.")
     chosen = common.pick(
@@ -23,7 +35,9 @@ def render(ctx: common.Context) -> None:
         common.review({"plan_id": chosen[0]["Plan"]})
         st.rerun()
 
-    st.subheader("Scheduled approvals")
+
+
+def upcoming() -> None:
     scheduled = plans.listing("scheduled")
     picked = common.pick(
         [
@@ -39,10 +53,12 @@ def render(ctx: common.Context) -> None:
         except YtHandsError as exc:
             common.error("Could not cancel.", exc)
 
-    st.subheader("History of writes")
+
+
+def history(ctx: common.Context) -> None:
     entries = audit.entries()
     if not entries:
-        st.info("No writes yet.")
+        st.info("Nothing has been changed yet.")
         return
     common.table(logic.audit_rows(entries))
 

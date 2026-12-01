@@ -14,8 +14,9 @@ SECTIONS = ["Edit video", "Privacy and soft delete", "Playlists", "Upload", "Thu
 
 def write_access(ctx: common.Context) -> None:
     with st.expander(
-        "Write access: " + ("ENABLED" if ctx.write_enabled else "off"),
+        "Editing is on" if ctx.write_enabled else "Editing is off: turn it on to apply changes",
         expanded=not ctx.write_enabled,
+        icon=":material/lock_open:" if ctx.write_enabled else ":material/lock:",
     ):
         if ctx.write_enabled:
             st.write("A separate write token is stored. Turn it off when you are not editing.")
@@ -224,7 +225,9 @@ def render(ctx: common.Context) -> None:
     if ctx.channel is None:
         st.info("Changes are blocked until the channel is verified.")
         return
-    section = st.radio("What do you want to do?", SECTIONS, horizontal=True, key="section")
+    section = st.segmented_control(
+        "What do you want to do?", SECTIONS, default=SECTIONS[0], key="section", required=True
+    )
     {
         "Edit video": edit_video,
         "Privacy and soft delete": privacy,

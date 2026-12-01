@@ -10,6 +10,7 @@ from ..errors import InputError, YtHandsError
 
 ADDRESS = "127.0.0.1"
 APP = Path(__file__).with_name("app.py")
+PROJECT = APP.parents[3]  # holds .streamlit/config.toml, which carries the colours
 # XSRF and CORS protection are deliberately left at Streamlit's defaults (on).
 SETTINGS = {
     "server.address": ADDRESS,
@@ -19,6 +20,7 @@ SETTINGS = {
     # Also suppresses the prompt that offers to install files for AI coding agents.
     "logger.hideWelcomeMessage": "true",
     "client.showErrorDetails": "none",
+    "client.showErrorLinks": "false",
     "client.toolbarMode": "minimal",
     "client.disableDataExport": "true",
 }
@@ -33,6 +35,7 @@ def command(port: int) -> list[str]:
 
 def run(port: int = 8501) -> None:
     print(f"Dashboard: http://{ADDRESS}:{port}  (this computer only; press Ctrl+C to stop)")
-    code = subprocess.call(command(port))
+    folder = PROJECT if (PROJECT / ".streamlit" / "config.toml").exists() else None
+    code = subprocess.call(command(port), cwd=folder)
     if code:
         raise YtHandsError(f"The dashboard stopped with exit code {code}")

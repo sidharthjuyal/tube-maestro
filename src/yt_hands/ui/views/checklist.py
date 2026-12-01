@@ -27,9 +27,16 @@ STEPS = {
 
 
 def render(ctx: common.Context) -> None:
-    st.write("The YouTube API cannot change these, so do them in YouTube Studio.")
-    st.caption("Menu names may differ slightly. Ticks are kept only while this tab stays open.")
-    for title, steps in STEPS.items():
-        st.subheader(title)
-        for number, step in enumerate(steps):
-            st.checkbox(step, key=f"check-{title}-{number}")
+    st.info(
+        "The YouTube API cannot change these, so do them in YouTube Studio. Menu names may "
+        "differ slightly. Ticks are kept only while this tab stays open.",
+        icon=":material/info:",
+    )
+    for column, (title, steps) in zip(st.columns(len(STEPS)), STEPS.items()):
+        with column.container(border=True, height="stretch"):
+            st.subheader(title, anchor=False)
+            done = [
+                st.checkbox(step, key=f"check-{title}-{number}")
+                for number, step in enumerate(steps)
+            ]
+            st.progress(sum(done) / len(done), text=f"{sum(done)} of {len(done)} done")

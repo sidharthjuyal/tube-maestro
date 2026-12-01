@@ -15,5 +15,37 @@ hideWelcomeMessage = true
 
 [client]
 showErrorDetails = "none"
+showErrorLinks = false
 toolbarMode = "minimal"
 disableDataExport = true
+
+# Look and feel. Uses fonts already on this computer: nothing is loaded from the internet.
+[theme]
+font = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif'
+headingFont = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif'
+headingFontWeights = [650, 600]
+baseRadius = "14px"
+buttonRadius = "10px"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#D6453D"
+backgroundColor = "#FCFAF7"
+secondaryBackgroundColor = "#F2EDE6"
+textColor = "#24201C"
+borderColor = "#E4DCD1"
+chartCategoricalColors = ["#D6453D", "#C98A2E", "#2F8F7F", "#5C6FC4"]
+
+[theme.light.sidebar]
+backgroundColor = "#F5F0E9"
+
+[theme.dark]
+primaryColor = "#F2685C"
+backgroundColor = "#15171B"
+secondaryBackgroundColor = "#202329"
+textColor = "#EDEAE5"
+borderColor = "#31353D"
+chartCategoricalColors = ["#F2685C", "#E5B063", "#5BC0AD", "#93A4EE"]
+
+[theme.dark.sidebar]
+backgroundColor = "#1A1D22"

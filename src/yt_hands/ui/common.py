@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 import pandas as pd
 import streamlit as st
 
-from .. import analytics, auth, config, monetization, plans, reads, session
+from .. import analytics, auth, config, monetization, plans, quota, reads, session
 from ..errors import YtHandsError
 from ..untrusted import KEY
 from ..writes import playlists as playlist_writes
@@ -75,7 +75,7 @@ def error(summary: str, detail: object = "") -> None:
         st.text(str(detail))
 
 
-def table(rows: list[dict], **options):
+def table(rows: list[dict], columns: dict | None = None, **options):
     """A table whose text cells are shown literally."""
     frame = pd.DataFrame(rows)
     text_columns = {
@@ -84,40 +84,87 @@ def table(rows: list[dict], **options):
         if frame[name].map(lambda v: isinstance(v, str)).any()
     }
     return st.dataframe(
-        frame, hide_index=True, width="stretch", column_config=text_columns, **options
+        frame, hide_index=True, width="stretch",
+        column_config=text_columns | (columns or {}), **options,
     )
 
 
-def pick(rows: list[dict], key: str, many: bool = False) -> list[dict]:
+def pick(rows: list[dict], key: str, many: bool = False, **options) -> list[dict]:
     """Let the person select rows by clicking. Returns the selected rows."""
     if not rows:
         st.info("Nothing to show yet.")
         return []
     event = table(
-        rows, key=key, on_select="rerun", selection_mode="multi-row" if many else "single-row"
+        rows, key=key, on_select="rerun",
+        selection_mode="multi-row" if many else "single-row", **options,
     )
     return [rows[i] for i in event.selection.rows if i < len(rows)]
 
 
 def freshness(age: float, key: str) -> None:
-    left, right = st.columns([4, 1])
     minutes = int(age // 60)
-    left.caption(
-        f"Data is {minutes} min old. Cached for {CACHE_SECONDS // 60} min to save quota."
-    )
-    if right.button("Refresh", key=f"refresh-{key}"):
-        st.cache_data.clear()
-        st.rerun()
+    when = "just now" if minutes == 0 else f"{minutes} min ago"
+    with st.container(horizontal=True, vertical_alignment="center"):
+        if st.button("Refresh", key=f"refresh-{key}", icon=":material/refresh:"):
+            st.cache_data.clear()
+            st.rerun()
+        st.caption(f"Updated {when}. Kept for {CACHE_SECONDS // 60} minutes to save quota.")
+
+
+ALLOWANCE = (
+    ("general_units", "API units"),
+    ("search_calls", "Searches"),
+    ("upload_calls", "Uploads"),
+)
+
+
+def countdown(seconds: int) -> str:
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return f"{hours:02d}h {minutes:02d}m {seconds:02d}s"
+
+
+def allowance_bars() -> None:
+    try:
+        status = session.quota_status()
+    except YtHandsError as exc:
+        error("Quota use is unavailable.", exc)
+        return
+    for bucket, label in ALLOWANCE:
+        used, limit = status[bucket]["used"], status[bucket]["limit"]
+        st.progress(
+            min(used / limit, 1.0) if limit else 1.0,
+            text=f"{label}: {used:,} of {limit:,} used",
+        )
+
+
+def reset_timer(live: bool) -> None:
+    """Time until YouTube's daily quota resets. Redraws itself; makes no API call."""
+
+    @st.fragment(run_every=1 if live else None)
+    def panel() -> None:
+        with st.container(border=True):
+            st.metric(
+                ":material/timer: YouTube quota resets in",
+                countdown(quota.seconds_until_reset()),
+            )
+            at = quota.next_reset().astimezone()
+            st.caption(f"at {at:%H:%M} on {at:%a %d %b}, your time")
+            allowance_bars()
+
+    panel()
 
 
 def context() -> Context | None:
-    """Profile picker and channel banner, shown on every page."""
+    """Channel check and sidebar, shown on every page."""
     try:
         cfg = config.load_config()
         names = list(cfg.profiles)
-        name = st.sidebar.selectbox(
-            "Channel profile", names, index=names.index(cfg.default_profile), key="profile"
-        )
+        name = cfg.default_profile
+        if len(names) > 1:
+            name = st.sidebar.selectbox(
+                "Channel profile", names, index=names.index(name), key="profile"
+            )
         profile = cfg.profile(name)
         write_enabled = auth.has_token(profile, "write")
     except YtHandsError as exc:
@@ -128,25 +175,21 @@ def context() -> Context | None:
     try:
         data, _ = _fetch("channel", profile.name, profile.channel_id, ())
         channel = data["channel"]
-        st.success("Channel verified: the login matches the selected profile. ID " + profile.channel_id)
     except YtHandsError as exc:
         error("Channel could not be verified. All changes are blocked.", exc)
 
-    if write_enabled:
-        st.sidebar.warning("Write access: ENABLED")
-    else:
-        st.sidebar.info("Write access: off (read-only)")
-    status = session.quota_status()
-    st.sidebar.caption("Quota used today")
-    for bucket, label in (
-        ("general_units", "Units"),
-        ("search_calls", "Searches"),
-        ("upload_calls", "Uploads"),
-    ):
-        used, limit = status[bucket]["used"], status[bucket]["limit"]
-        st.sidebar.progress(
-            min(used / limit, 1.0) if limit else 1.0, text=f"{label}: {used} / {limit}"
-        )
+    with st.sidebar:
+        with st.container(horizontal=True):
+            if channel:
+                st.badge("Channel verified", icon=":material/verified:", color="green")
+            else:
+                st.badge("Not verified", icon=":material/error:", color="red")
+            if write_enabled:
+                st.badge("Editing on", icon=":material/lock_open:", color="orange")
+            else:
+                st.badge("Read-only", icon=":material/lock:", color="gray")
+        # Paused while a change is under review, so a redraw never overlaps applying it.
+        reset_timer(live="review" not in st.session_state)
     return Context(cfg, profile, channel, write_enabled)
 
 
@@ -215,7 +258,7 @@ def confirm_panel(ctx: Context) -> None:
         return
 
     with st.container(border=True):
-        st.subheader("Review before applying")
+        st.subheader(":material/fact_check: Check before applying", anchor=False)
         cost = plans.cost(plan)
         uploads = f" plus {cost['upload_calls']} upload" if cost["upload_calls"] else ""
         st.caption(

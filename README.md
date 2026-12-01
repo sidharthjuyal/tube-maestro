@@ -11,3 +11,5 @@ through a local stdio MCP server or a CLI. It is hands only: no strategy, memory
 Planning. No code is written until the plan is approved.
 
 - [Project brief](docs/BRIEF.md)
+- [API research](docs/RESEARCH.md)
+- [Plan](docs/PLAN.md)
